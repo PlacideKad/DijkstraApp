@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QComboBox,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPushButton,
     QSpinBox,
@@ -54,6 +55,24 @@ class MatrixEditor(QWidget):
         self.create_button = QPushButton("Créer le graphe")
         self.create_button.setCursor(Qt.CursorShape.PointingHandCursor)
         layout.addWidget(self.create_button)
+
+        path_controls = QHBoxLayout()
+        self.start_vertex = QLineEdit()
+        self.start_vertex.setPlaceholderText("Départ (ex. A)")
+        self.start_vertex.setMaxLength(1)
+        self.end_vertex = QLineEdit()
+        self.end_vertex.setPlaceholderText("Arrivée (ex. D)")
+        self.end_vertex.setMaxLength(1)
+        path_controls.addWidget(self.start_vertex)
+        path_controls.addWidget(self.end_vertex)
+        layout.addLayout(path_controls)
+
+        self.path_button = QPushButton("Calculer le plus court chemin")
+        self.path_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        layout.addWidget(self.path_button)
+        self.path_result = QLabel("Chemin : —")
+        self.path_result.setWordWrap(True)
+        layout.addWidget(self.path_result)
         self.vertex_count.valueChanged.connect(self._resize_table)
         self.edge_count.valueChanged.connect(self._resize_table)
         self.matrix_type.currentTextChanged.connect(self._matrix_type_changed)
@@ -138,3 +157,8 @@ class MatrixEditor(QWidget):
 
     def show_error(self, message: str) -> None:
         QMessageBox.warning(self, "Matrice invalide", message)
+
+    def show_path_result(self, message: str, *, error: bool = False) -> None:
+        color = "#fca5a5" if error else "white"
+        self.path_result.setStyleSheet(f"color: {color}; padding: 6px;")
+        self.path_result.setText(message)
