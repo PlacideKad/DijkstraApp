@@ -1,6 +1,7 @@
 """Widget Matplotlib intégré à Qt pour afficher le graphe."""
 
 import networkx as nx
+from collections.abc import Sequence
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtWidgets import QVBoxLayout, QWidget
@@ -8,6 +9,9 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 class GraphView(QWidget):
     NODE_COLOR = "#214175"
+    PATH_NODE_COLOR = "#87401d"
+    PATH_EDGE_COLOR = "#9e6439"
+    EDGE_COLOR = "#cbd5e1"
     BACKGROUND_COLOR = "#1e293b"
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -17,20 +21,32 @@ class GraphView(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(self.canvas)
 
-    def set_graph(self, graph: nx.Graph) -> None:
+    def set_graph(
+        self, graph: nx.Graph, highlighted_path: Sequence[int] | None = None
+    ) -> None:
         self.figure.clear()
         axes = self.figure.add_subplot(111)
         axes.set_facecolor(self.BACKGROUND_COLOR)
         positions = nx.spring_layout(graph, seed=7)
         labels = {node: chr(ord("A") + node) for node in graph.nodes}
+        path_nodes = set(highlighted_path or ())
+        path_pairs = {
+            frozenset((left, right))
+            for left, right in zip(highlighted_path or (), (highlighted_path or ())[1:])
+        }
+        node_colors = [
+            self.PATH_NODE_COLOR if node in path_nodes else self.NODE_COLOR
+            for node in graph.nodes
+        ]
+        edge_colors = self._edge_colors(graph, path_pairs)
         nx.draw(
             graph,
             positions,
             ax=axes,
             labels=labels,
             with_labels=True,
-            node_color=self.NODE_COLOR,
-            edge_color="#cbd5e1",
+            node_color=node_colors,
+            edge_color=edge_colors,
             width=2.5,
             node_size=1400,
             font_size=12,
@@ -55,6 +71,24 @@ class GraphView(QWidget):
             )
         self.figure.tight_layout()
         self.canvas.draw()
+
+    def _edge_colors(self, graph: nx.Graph, path_pairs: set[frozenset[int]]) -> list[str]:
+        if graph.is_multigraph():
+            colors = []
+            for u, v, key, data in graph.edges(keys=True, data=True):
+                pair = frozenset((u, v))
+                parallel_edges = graph[u][v]
+                minimum_key = min(
+                    parallel_edges,
+                    key=lambda edge_key: parallel_edges[edge_key].get("weight", 1),
+                )
+                on_path = pair in path_pairs and key == minimum_key
+                colors.append(self.PATH_EDGE_COLOR if on_path else self.EDGE_COLOR)
+            return colors
+        return [
+            self.PATH_EDGE_COLOR if frozenset((u, v)) in path_pairs else self.EDGE_COLOR
+            for u, v in graph.edges()
+        ]
 
     @staticmethod
     def _format_weight(weight: float) -> str:

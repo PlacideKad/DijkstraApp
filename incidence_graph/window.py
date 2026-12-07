@@ -51,10 +51,13 @@ class MainWindow(QMainWindow):
                 self.editor.end_vertex.text(),
             )
         except ValueError as error:
+            self.graph_view.set_graph(self.graph)
             self.editor.show_path_result(str(error), error=True)
             return
         distance_text = str(int(distance)) if float(distance).is_integer() else str(distance)
         formatted_path = " ➔ ".join(path)
+        path_nodes = [ord(label) - ord("A") for label in path]
+        self.graph_view.set_graph(self.graph, path_nodes)
         self.editor.show_path_result(
             f"Chemin : {formatted_path} | Distance totale : {distance_text}"
         )
